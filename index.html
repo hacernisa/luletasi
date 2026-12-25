@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Odunpazarı Hafıza Atlası & Eskişehir Lületaşı Haritası v6.2</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            meerschaum: '#faf6ee',
+            cream: { 50: '#fdfbf7', 100: '#faf6ee', 200: '#efe6d5', 300: '#e2d2b5' },
+            walnut: { 700: '#5c4030', 800: '#3f2a1f', 900: '#2c1e16', 950: '#1c120d' },
+            tile: { 50: '#eef7fa', 100: '#d4ebf2', 500: '#0f5c78', 600: '#0c4a61', 700: '#09384a', petrol: '#2c7da0' },
+            amberx: { 400: '#e6b245', 500: '#d49b27', 600: '#b57f16', basin: '#d97706' }
+          },
+          fontFamily: { display: ['"Playfair Display"', 'Georgia', 'serif'], sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    body { background-color: #faf6ee; color: #2c1e16; font-family: 'Inter', system-ui, sans-serif; }
+    .tab-panel { display: none; animation: fadeUp 0.25s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .chart-box { position: relative; height: 290px; width: 100%; }
+    #esk-leaflet-map {
+      height: 430px;
+      width: 100%;
+      z-index: 1;
+      background:
+        radial-gradient(circle at 65% 36%, rgba(217, 119, 6, 0.14), transparent 45%),
+        repeating-linear-gradient(0deg, rgba(15, 92, 120, 0.06) 0 1px, transparent 1px 40px),
+        repeating-linear-gradient(90deg, rgba(15, 92, 120, 0.06) 0 1px, transparent 1px 40px),
+        linear-gradient(135deg, #e7f1f4 0%, #f3ecde 55%, #e5d8c0 100%);
+    }
+    .leaflet-popup-content-wrapper { border-radius: 14px; background: #fdfbf7; color: #2c1e16; font-family: 'Inter', sans-serif; }
+    .leaflet-popup-tip { background: #fdfbf7; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #efe6d5; }
+    ::-webkit-scrollbar-thumb { background: #5c4030; border-radius: 4px; }
+
+    /* Yazdırma (TÜBİTAK 2204 PDF Rapor Çıktısı) */
+    @media print {
+      header, nav, .no-print, #lightbox { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      main { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      #tab-report { display: block !important; }
+      .print-card { border: none !important; box-shadow: none !important; padding: 0 !important; background: #ffffff !important; }
+      .page-break { page-break-before: always; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- HEADER -->
+  <header class="bg-gradient-to-r from-walnut-950 via-walnut-900 to-walnut-800 text-cream-50 border-b-4 border-amberx-500 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="font-display text-2xl sm:text-3xl font-bold">Odunpazarı Hafıza Atlası</h1>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amberx-500 text-walnut-950">TÜBİTAK 2204 • v6.2</span>
+        </div>
+        <p class="text-cream-200 text-sm mt-0.5">Gerçek Koordinatlı Eskişehir Lületaşı Yatakları, Ustalar, Çıraklık Merkezleri & Proje Raporu</p>
+      </div>
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2">
+          <div class="text-lg font-bold text-amberx-400">8</div>
+          <div class="text-[11px] text-cream-200">Yatak</div>
+        </div>
+        <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2">
+          <div class="text-lg font-bold text-tile-100">7</div>
+          <div class="text-[11px] text-cream-200">Durak</div>
+        </div>
+        <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2">
+          <div id="header-memory-count" class="text-lg font-bold text-cream-50">0</div>
+          <div class="text-[11px] text-cream-200">Anı</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="bg-cream-50 border-b border-cream-300 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto gap-1.5 py-2.5">
+      <button data-tab="tab-map" class="nav-btn active px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap bg-tile-500 text-white">Eskişehir Haritası</button>
+      <button data-tab="tab-guide" class="nav-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-walnut-800 hover:bg-cream-200">Galeri & Mineral</button>
+      <button data-tab="tab-info" class="nav-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-walnut-800 hover:bg-cream-200">Lületaşı Hakkında</button>
+      <button data-tab="tab-masters" class="nav-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-walnut-800 hover:bg-cream-200">Ustalar & Çıraklık</button>
+      <button data-tab="tab-memory" class="nav-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-walnut-800 hover:bg-cream-200">Anı & Mekan Ekle</button>
+      <button data-tab="tab-planner" class="nav-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-walnut-800 hover:bg-cream-200">Gezi & Rota</button>
+      <button data-tab="tab-report" class="nav-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-amberx-600 hover:bg-cream-200 border border-amberx-500/30">TÜBİTAK 2204 Raporu</button>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- SEKME 1: GERÇEK ESKİŞEHİR HARİTASI -->
+    <section id="tab-map" class="tab-panel active space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-8 bg-cream-50 rounded-2xl p-4 sm:p-5 border border-cream-300 shadow-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-display text-xl sm:text-2xl font-bold text-walnut-900">Eskişehir Lületaşı Yatakları & Odunpazarı Haritası</h2>
+              <p class="text-xs text-walnut-700">Anahtarsız topoğrafik, uydu ve sokak haritası üzerinde yataklara veya duraklara tıklayın.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="focusCenter()" class="px-3 py-1.5 rounded-lg bg-tile-500 hover:bg-tile-600 text-white text-xs font-semibold">Tüm Havza</button>
+              <button onclick="focusOdunpazari()" class="px-3 py-1.5 rounded-lg bg-amberx-500 hover:bg-amberx-600 text-walnut-950 text-xs font-bold">Odunpazarı'na Yakınlaş</button>
+            </div>
+          </div>
+
+          <div class="rounded-xl overflow-hidden border border-cream-300 shadow-inner">
+            <div id="esk-leaflet-map"></div>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5 rounded-xl border border-cream-200 text-xs text-walnut-800">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-3 h-3 rounded-full bg-amberx-basin border border-white shadow"></span>1. Sınıf Yatak</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-walnut-700 border border-white shadow"></span>Diğer Yatak</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-3 h-3 rounded-full bg-tile-500 border border-white shadow"></span>Kültür Durağı</span>
+            </div>
+            <span id="map-tile-status" class="text-[11px] text-walnut-700">Sağ üstten Topo / Uydu / Sokak seçin</span>
+          </div>
+          <div id="esk-quick-pills" class="mt-2.5 flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="lg:col-span-4 bg-cream-50 rounded-2xl p-5 sm:p-6 border border-cream-300 shadow-md">
+          <div id="esk-detail-panel"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-cream-50 rounded-2xl p-5 sm:p-6 border border-cream-300 shadow-md">
+          <h3 class="font-display text-lg font-bold text-walnut-900">Odunpazarı Kültürel Ziyaret Endeksi (2019–2026)</h3>
+          <div class="chart-box mt-3"><canvas id="trendChart"></canvas></div>
+        </div>
+        <div class="bg-cream-50 rounded-2xl p-5 sm:p-6 border border-cream-300 shadow-md">
+          <h3 class="font-display text-lg font-bold text-walnut-900">Yatakların Tahmini Rezerv Payı (%)</h3>
+          <div class="chart-box mt-3"><canvas id="bedsChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 2: LÜLETAŞI GALERİSİ & MİNERAL -->
+    <section id="tab-guide" class="tab-panel space-y-6">
+      <div class="bg-cream-50 rounded-2xl p-6 border border-cream-300 shadow-md">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-tile-100 text-tile-700 text-xs font-bold mb-2">fotoğraflar/ Klasörü • Lightbox Destekli</span>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-walnut-900">Lületaşı & Odunpazarı Fotoğraf Galerisi</h2>
+            <p class="text-xs text-walnut-700 mt-1"><code>fotoğraflar/lüle1–4</code> dosyaları otomatik algılanır.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="gallery-search" oninput="renderGallery()" type="text" placeholder="Galeri içinde ara..." class="px-3 py-1.5 rounded-xl bg-white border border-cream-300 text-xs focus:outline-none focus:ring-2 focus:ring-tile-500" />
+            <div id="gallery-filters" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+        <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      </div>
+
+      <div class="bg-gradient-to-br from-cream-50 via-meerschaum to-tile-50 rounded-2xl p-6 border border-cream-300 shadow-md">
+        <h3 class="font-display text-2xl font-bold text-walnut-900 mb-2">Sepiyolit (Lületaşı) Mineral Özellikleri</h3>
+        <p class="text-sm text-walnut-800 leading-relaxed mb-5 max-w-4xl">
+          Lületaşı, kimyasal olarak <strong>hidrate magnezyum silikat</strong> yapısında doğal bir kil mineralidir. Dünyada oymacılığa ve pipo yapımına en elverişli beyaz yumrular Eskişehir havzasından çıkarılır.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-xl p-4 border border-cream-200 shadow-sm"><div class="text-xs uppercase text-walnut-700 font-semibold">Kimyasal Formül</div><div class="font-mono font-bold text-tile-600 text-base mt-1">Mg₄Si₆O₁₅(OH)₂·6H₂O</div></div>
+          <div class="bg-white rounded-xl p-4 border border-cream-200 shadow-sm"><div class="text-xs uppercase text-walnut-700 font-semibold">Mohs Sertliği</div><div class="font-bold text-walnut-900 text-base mt-1">2.0 – 2.5</div></div>
+          <div class="bg-white rounded-xl p-4 border border-cream-200 shadow-sm"><div class="text-xs uppercase text-walnut-700 font-semibold">Özgül Ağırlık</div><div class="font-bold text-walnut-900 text-base mt-1">~0.98 – 2.0 g/cm³</div></div>
+          <div class="bg-white rounded-xl p-4 border border-cream-200 shadow-sm"><div class="text-xs uppercase text-walnut-700 font-semibold">Renk Dönüşümü</div><div class="font-bold text-walnut-900 text-base mt-1">Fildişi → Kehribar</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 3: LÜLETAŞI HAKKINDA BİLGİLER (YENİ) -->
+    <section id="tab-info" class="tab-panel space-y-6">
+      <div class="bg-gradient-to-br from-walnut-900 to-walnut-800 text-cream-50 rounded-2xl p-6 sm:p-8 shadow-md">
+        <span class="inline-block px-3 py-1 rounded-full bg-amberx-500 text-walnut-950 text-xs font-bold mb-3">Eskişehir'in Beyaz Altını • Coğrafi İşaret</span>
+        <h2 class="font-display text-2xl sm:text-3xl font-bold mb-3">Lületaşı Hakkında Kapsamlı Bilgiler</h2>
+        <p class="text-sm text-cream-200 leading-relaxed max-w-4xl">
+          Dünya literatüründe <strong>"Meerschaum"</strong> (Deniz Köpüğü) olarak bilinen lületaşı, Eskişehir çevresindeki tektonik hatlarda milyonlarca yıllık hidrotermal süreçler sonucunda oluşmuş, hafif, gözenekli ve nemliyken bıçakla kolayca işlenebilen nadide bir mineraldir.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="bg-cream-50 rounded-2xl p-5 border border-cream-300 shadow-sm space-y-2">
+          <div class="text-xs font-bold uppercase text-tile-600">1. Tarihçe & Köken</div>
+          <h3 class="font-display text-lg font-bold text-walnut-900">1700'lerden Günümüze</h3>
+          <p class="text-sm text-walnut-800 leading-relaxed">
+            Tarihi kayıtlarda lületaşının ilk pipo olarak işlenmesi 18. yüzyılın başlarına uzanır. Osmanlı döneminde çıkarılan ham taşlar Viyana ve Budapeşte gibi Avrupa merkezlerine ihraç edilmiş, 1960 sonrasında ise Eskişehirli ustaların örgütlenmesiyle işlenmiş ürün ihracatı artmıştır.
+          </p>
+        </div>
+
+        <div class="bg-cream-50 rounded-2xl p-5 border border-cream-300 shadow-sm space-y-2">
+          <div class="text-xs font-bold uppercase text-amberx-600">2. Oluşum & Çıkarım</div>
+          <h3 class="font-display text-lg font-bold text-walnut-900">Yeraltı Kuyuları</h3>
+          <p class="text-sm text-walnut-800 leading-relaxed">
+            Sepiyolit yumruları genellikle yerin <strong>20 ila 120 metre</strong> derinliğinde, kil ve çakıl katmanları arasında bulunur. Dar kuyular açılarak el emeğiyle çıkarılır; yüzeye çıktığında ıslak olan taş, açık havada bırakıldığında suyunu kaybederek sertleşir.
+          </p>
+        </div>
+
+        <div class="bg-cream-50 rounded-2xl p-5 border border-cream-300 shadow-sm space-y-2">
+          <div class="text-xs font-bold uppercase text-tile-600">3. Kullanım Alanları</div>
+          <h3 class="font-display text-lg font-bold text-walnut-900">Sanattan Endüstriye</h3>
+          <p class="text-sm text-walnut-800 leading-relaxed">
+            Yüksek emicilik özelliği sayesinde en bilinen kullanım alanı <strong>pipo ve ağızlık</strong> yapımıdır. Bunun yanında tespih, kolye, küpe, biblo ve rölyef gibi hediyelik eşyalar üretilir; endüstride ise koku giderici, filtre ve yalıtım malzemesi olarak değerlendirilir.
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-cream-50 rounded-2xl p-6 border border-cream-300 shadow-md">
+        <h3 class="font-display text-xl font-bold text-walnut-900 mb-4">Bir Lületaşı Eserinin 5 İşleme Aşaması</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="bg-white rounded-xl p-4 border border-cream-200"><div class="w-7 h-7 rounded-full bg-tile-500 text-white text-xs font-bold flex items-center justify-center mb-2">1</div><div class="font-bold text-sm">Kabuk Soyma</div><p class="text-xs text-walnut-700 mt-1">Ham yumru ıslatılır ve dışındaki topraklı tabaka özel bıçaklarla temizlenir.</p></div>
+          <div class="bg-white rounded-xl p-4 border border-cream-200"><div class="w-7 h-7 rounded-full bg-tile-500 text-white text-xs font-bold flex items-center justify-center mb-2">2</div><div class="font-bold text-sm">Biçimlendirme</div><p class="text-xs text-walnut-700 mt-1">Törpü ve kesici aletlerle pipo, figür veya tespih tanesinin kaba formu verilir.</p></div>
+          <div class="bg-white rounded-xl p-4 border border-cream-200"><div class="w-7 h-7 rounded-full bg-tile-500 text-white text-xs font-bold flex items-center justify-center mb-2">3</div><div class="font-bold text-sm">İnce Oyma</div><p class="text-xs text-walnut-700 mt-1">Bıçak ve kalemlerle motif, portre veya kabartma detayları işlenir.</p></div>
+          <div class="bg-white rounded-xl p-4 border border-cream-200"><div class="w-7 h-7 rounded-full bg-tile-500 text-white text-xs font-bold flex items-center justify-center mb-2">4</div><div class="font-bold text-sm">Kurutma & Zımpara</div><p class="text-xs text-walnut-700 mt-1">Eser kurutulduktan sonra ince su zımparası ve atkuyruğu otu ile pürüzsüzleştirilir.</p></div>
+          <div class="bg-white rounded-xl p-4 border border-cream-200"><div class="w-7 h-7 rounded-full bg-amberx-500 text-walnut-950 text-xs font-bold flex items-center justify-center mb-2">5</div><div class="font-bold text-sm">Balmumu Cila</div><p class="text-xs text-walnut-700 mt-1">Doğal balmumuna batırılarak parlaklık ve zamanla kehribara dönüşen koruyucu yüzey kazandırılır.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 4: USTALAR, BULUNDUKLARI YERLER & ÇIRAKLIK (YENİ) -->
+    <section id="tab-masters" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Ustalar Nerelerde Bulunur -->
+        <div class="bg-cream-50 rounded-2xl p-6 border border-cream-300 shadow-md">
+          <span class="inline-block px-3 py-1 rounded-full bg-tile-100 text-tile-700 text-xs font-bold mb-2">Konum & Kümeleşme</span>
+          <h2 class="font-display text-2xl font-bold text-walnut-900 mb-3">Ustalar Nerelerde Bulunur?</h2>
+          <div class="space-y-3 text-sm">
+            <div class="bg-white p-4 rounded-xl border border-cream-200">
+              <div class="font-bold text-walnut-900">1. Atlıhan El Sanatları Çarşısı (Odunpazarı)</div>
+              <p class="text-xs text-walnut-700 mt-1">Eskişehir'de lületaşı ustalarının en yoğun bir arada bulunduğu tarihi handır. Canlı oyma, pipo ve tespih atölyeleri doğrudan ziyaret edilebilir.</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-cream-200">
+              <div class="font-bold text-walnut-900">2. Kurşunlu Külliyesi & Lületaşı Müzesi Çevresi</div>
+              <p class="text-xs text-walnut-700 mt-1">Külliyenin çevresindeki dükkan ve atölyelerde hem müze koleksiyonları hem de usta işlerinin satıldığı küçük işlikler yer alır.</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-cream-200">
+              <div class="font-bold text-walnut-900">3. Tarihî Odunpazarı Sokakları</div>
+              <p class="text-xs text-walnut-700 mt-1">Beylerbeyi ve Şarkiye çevresindeki restore edilmiş konakların zemin katlarında bağımsız sanatçı atölyeleri faaliyet gösterir.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Güncel Çırak Yetişen Yerler -->
+        <div class="bg-cream-50 rounded-2xl p-6 border border-cream-300 shadow-md">
+          <span class="inline-block px-3 py-1 rounded-full bg-amberx-400/25 text-walnut-900 text-xs font-bold mb-2">Kültürel Aktarım & Eğitim</span>
+          <h2 class="font-display text-2xl font-bold text-walnut-900 mb-3">Güncel Olarak Çırak Yetişen Yerler</h2>
+          <div class="space-y-3 text-sm">
+            <div class="bg-white p-4 rounded-xl border border-cream-200">
+              <div class="font-bold text-walnut-900">ESMEK (Eskişehir Sanat ve Meslek Eğitimi Kursları)</div>
+              <p class="text-xs text-walnut-700 mt-1">Belediye bünyesinde açılan dönemsel lületaşı işlemeciliği ve takı tasarımı kurslarıyla gençlere temel oyma eğitimi verilir.</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-cream-200">
+              <div class="font-bold text-walnut-900">Halk Eğitim Merkezleri & Odunpazarı Atölyeleri</div>
+              <p class="text-xs text-walnut-700 mt-1">Usta öğreticiler eşliğinde sertifikalı kurslar düzenlenerek hobi ve meslek edindirme amaçlı yeni zanaatkârlar yetiştirilir.</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-cream-200">
+              <div class="font-bold text-walnut-900">Atlıhan Usta–Çırak İşlikleri</div>
+              <p class="text-xs text-walnut-700 mt-1">Geleneksel "ahilik" kültürüyle sınırlı sayıda da olsa ustaların yanında doğrudan pratik yaparak yetişen çıraklar mesleği sürdürmektedir.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ustalar & Atölye Kataloğu -->
+      <div class="bg-cream-50 rounded-2xl p-6 border border-cream-300 shadow-md">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="font-display text-xl font-bold text-walnut-900">Ustalar & Zanaatkâr Alanları</h3>
+            <p class="text-xs text-walnut-700">Eskişehir lületaşı geleneğini yaşatan uzmanlık dalları ve saha gözlem kayıtları (kendi röportaj verilerinizi buradan güncelleyebilirsiniz).</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white rounded-xl p-4 border border-cream-200 shadow-sm">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-tile-100 text-tile-700">Pipo & Figür Oymacılığı</span>
+            <h4 class="font-display font-bold text-walnut-900 mt-2">Atlıhan Zanaatkârları</h4>
+            <p class="text-xs text-walnut-700 mt-1"><strong>Konum:</strong> Atlıhan El Sanatları Çarşısı</p>
+            <p class="text-xs text-walnut-700 mt-1"><strong>Uzmanlık:</strong> Kabartma motifli pipo, Osmanlı portreleri ve koleksiyonluk eserler.</p>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-cream-200 shadow-sm">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amberx-400/25 text-walnut-900">Tespih & Takı İşçiliği</span>
+            <h4 class="font-display font-bold text-walnut-900 mt-2">Odunpazarı Atölyeleri</h4>
+            <p class="text-xs text-walnut-700 mt-1"><strong>Konum:</strong> Kurşunlu Külliyesi Çevresi</p>
+            <p class="text-xs text-walnut-700 mt-1"><strong>Uzmanlık:</strong> Çeşitli kesimlerde tespih taneleri, küpe, kolye ucu ve bileklik tasarımı.</p>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-cream-200 shadow-sm">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cream-200 text-walnut-900">Eğitmen / Usta Öğretici</span>
+            <h4 class="font-display font-bold text-walnut-900 mt-2">Meslek Kursu Eğitmenleri</h4>
+            <p class="text-xs text-walnut-700 mt-1"><strong>Konum:</strong> ESMEK & Halk Eğitim Merkezleri</p>
+            <p class="text-xs text-walnut-700 mt-1"><strong>Uzmanlık:</strong> Yeni nesil çıraklara temel taş seçimi, bıçak kullanımı ve cila teknikleri aktarımı.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 5: ANI & MEKAN EKLE -->
+    <section id="tab-memory" class="tab-panel">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-cream-50 rounded-2xl p-6 border border-cream-300 shadow-md">
+          <h2 class="font-display text-2xl font-bold text-walnut-900 mb-3">Yeni Anı Ekle</h2>
+          <form id="memory-form" class="space-y-3">
+            <input id="mem-title" required type="text" placeholder="Başlık" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm" />
+            <input id="mem-loc" required type="text" placeholder="Konum (örn: Odunpazarı)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm" />
+            <textarea id="mem-desc" required rows="3" placeholder="Anınız..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm"></textarea>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-tile-500 text-white font-semibold text-sm">Kaydet</button>
+          </form>
+        </div>
+        <div class="lg:col-span-7 bg-cream-50 rounded-2xl p-6 border border-cream-300 shadow-md">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-display text-xl font-bold text-walnut-900">Kayıtlı Anılar</h3>
+            <button onclick="exportMemoriesCSV()" class="px-3 py-1.5 rounded-lg bg-tile-50 text-tile-700 text-xs font-semibold border border-tile-100">CSV İndir</button>
+          </div>
+          <div id="memory-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 6: GEZİ & ROTA PLANLAYICI -->
+    <section id="tab-planner" class="tab-panel">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-7 bg-cream-50 rounded-2xl p-6 border border-cream-300 shadow-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+              <span class="inline-block px-3 py-1 rounded-full bg-tile-100 text-tile-700 text-xs font-bold mb-1.5">Eskişehir Kültür & Atölye Rotası</span>
+              <h2 class="font-display text-2xl font-bold text-walnut-900">Gezi & Rota Planlayıcı</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="route-start" type="time" value="10:00" onchange="renderPlanner()" class="px-2.5 py-1.5 rounded-xl bg-white border border-cream-300 text-xs font-semibold" />
+              <select id="route-pace" onchange="renderPlanner()" class="px-3 py-1.5 rounded-xl bg-white border border-cream-300 text-xs font-semibold">
+                <option value="relaxed">Sakin (+%25)</option>
+                <option value="balanced" selected>Dengeli</option>
+                <option value="intensive">Yoğun (-%20)</option>
+              </select>
+            </div>
+          </div>
+          <div id="planner-stops" class="space-y-2.5"></div>
+        </div>
+        <div class="lg:col-span-5 bg-cream-50 rounded-2xl p-6 border border-cream-300 shadow-md space-y-4">
+          <h3 class="font-display text-xl font-bold text-walnut-900">Rota Özeti & Zaman Çizelgesi</h3>
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="bg-white rounded-xl p-3 border border-cream-200"><div class="text-[11px] text-walnut-700 font-semibold">Durak</div><div id="route-count" class="text-xl font-bold text-tile-600">0</div></div>
+            <div class="bg-white rounded-xl p-3 border border-cream-200"><div class="text-[11px] text-walnut-700 font-semibold">Süre</div><div id="route-duration" class="text-xl font-bold text-amberx-600">0 dk</div></div>
+            <div class="bg-white rounded-xl p-3 border border-cream-200"><div class="text-[11px] text-walnut-700 font-semibold">Bitiş</div><div id="route-end" class="text-xl font-bold text-walnut-900">--:--</div></div>
+          </div>
+          <div id="route-timeline" class="bg-white rounded-xl p-3.5 border border-cream-200 space-y-2 max-h-56 overflow-y-auto"></div>
+          <textarea id="route-note" rows="3" oninput="saveRouteState()" placeholder="Gezi notları..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm"></textarea>
+          <div class="flex gap-2">
+            <button onclick="downloadRouteSummary()" class="flex-1 py-2.5 rounded-xl bg-tile-500 text-white font-semibold text-sm">TXT İndir</button>
+            <button onclick="resetPlanner()" class="px-4 py-2.5 rounded-xl bg-cream-200 text-walnut-900 font-semibold text-sm">Sıfırla</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 7: TÜBİTAK 2204 PROJE RAPORU (YENİ) -->
+    <section id="tab-report" class="tab-panel">
+      <div class="print-card bg-cream-50 rounded-2xl p-6 sm:p-10 border border-cream-300 shadow-md max-w-4xl mx-auto space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b-2 border-walnut-900 pb-4">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-tile-600">TÜBİTAK 2204 Araştırma Projesi Raporu</div>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-walnut-900 mt-1">
+              Odunpazarı Hafıza Atlası: Eskişehir Lületaşı Mirasının Dijital Haritalanması ve Çıraklık Sürekliliğinin İncelenmesi
+            </h2>
+            <p class="text-xs text-walnut-700 mt-2"><strong>Alan:</strong> Coğrafya / Kültürel Miras / Tarih &bull; <strong>Yıl:</strong> 2026</p>
+          </div>
+          <button onclick="window.print()" class="no-print px-4 py-2.5 rounded-xl bg-tile-500 hover:bg-tile-600 text-white text-xs font-bold whitespace-nowrap shadow">
+            Raporu Yazdır / PDF Kaydet
+          </button>
+        </div>
+
+        <div class="space-y-4 text-sm text-walnut-800 leading-relaxed">
+          <div>
+            <h3 class="font-display text-lg font-bold text-walnut-900 mb-1">1. Özet</h3>
+            <p>
+              Bu proje, Eskişehir’in dünyaca tanınan coğrafi işaretli değeri lületaşının (sepiyolit) çıkarım havzalarını, kültürel miras noktalarını, usta atölyelerini ve güncel çırak yetiştirme merkezlerini tek bir etkileşimli web platformunda (Odunpazarı Hafıza Atlası) bir araya getirmeyi amaçlamaktadır. Literatür taraması ve saha gözlemleriyle elde edilen koordinat, derinlik ve atölye bilgileri Leaflet tabanlı gerçek harita, grafikler, fotoğraf galerisi ve akıllı gezi planlayıcı ile sunulmuştur. Çalışma, gençlerin somut olmayan kültürel mirasa ilgisini artırmayı ve ustadan çırağa aktarılan bu zanaatın görünürlüğünü güçlendirmeyi hedeflemektedir.
+            </p>
+            <p class="text-xs mt-1"><strong>Anahtar Kelimeler:</strong> Lületaşı (Sepiyolit), Odunpazarı, Dijital Hafıza Atlası, Kültürel Miras, Usta-Çırak İlişkisi.</p>
+          </div>
+
+          <div>
+            <h3 class="font-display text-lg font-bold text-walnut-900 mb-1">2. Amaç</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li>Eskişehir havzasındaki 8 temel lületaşı yatağının coğrafi konumlarını ve özelliklerini erişilebilir bir dijital haritada göstermek.</li>
+              <li>Lületaşı ustalarının yoğunlaştığı bölgeleri ve güncel olarak çırak yetiştiren kurum/atölyeleri belgelemek.</li>
+              <li>Ziyaretçiler ve öğrenciler için anı ekleme (CSV dışa aktarma) ve zaman planlı gezi rotası (TXT dışa aktarma) araçları sunmak.</li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="font-display text-lg font-bold text-walnut-900 mb-1">3. Yöntem</h3>
+            <p>
+              Araştırmada <strong>nitel ve betimsel tarama modeli</strong> kullanılmıştır. İlk aşamada Eskişehir lületaşı yatakları, mineral özellikleri (sepiyolit) ve tarihi süreç hakkında literatür taraması yapılmıştır. İkinci aşamada Odunpazarı, Atlıhan El Sanatları Çarşısı ve Kurşunlu Külliyesi çevresindeki usta/atölye odak noktaları belirlenmiştir. Üçüncü aşamada HTML5, Tailwind CSS, Leaflet.js ve Chart.js kullanılarak açık kaynaklı, kurulum gerektirmeyen etkileşimli bir web uygulaması geliştirilmiştir.
+            </p>
+          </div>
+
+          <div>
+            <h3 class="font-display text-lg font-bold text-walnut-900 mb-1">4. Proje İş-Zaman Çizelgesi</h3>
+            <div class="overflow-x-auto mt-2">
+              <table class="w-full text-xs border border-cream-300 bg-white">
+                <thead class="bg-cream-200 text-walnut-900">
+                  <tr>
+                    <th class="p-2.5 text-left border border-cream-300">İş Paketi</th>
+                    <th class="p-2.5 text-left border border-cream-300">Yapılan Çalışmalar</th>
+                    <th class="p-2.5 text-left border border-cream-300">Süre</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="p-2.5 border border-cream-300 font-semibold">1. Literatür Taraması</td>
+                    <td class="p-2.5 border border-cream-300">Lületaşı tarihçesi, sepiyolit mineral yapısı ve yatak verilerinin toplanması</td>
+                    <td class="p-2.5 border border-cream-300">1.–2. Hafta</td>
+                  </tr>
+                  <tr>
+                    <td class="p-2.5 border border-cream-300 font-semibold">2. Saha & Konum Verisi</td>
+                    <td class="p-2.5 border border-cream-300">Atlıhan, Kurşunlu Külliyesi ve çıraklık merkezlerinin koordinat ve bilgi derlemesi</td>
+                    <td class="p-2.5 border border-cream-300">3.–4. Hafta</td>
+                  </tr>
+                  <tr>
+                    <td class="p-2.5 border border-cream-300 font-semibold">3. Yazılım Geliştirme</td>
+                    <td class="p-2.5 border border-cream-300">Harita, grafik, galeri, anı modülü, rota planlayıcı ve rapor sayfasının kodlanması</td>
+                    <td class="p-2.5 border border-cream-300">5.–7. Hafta</td>
+                  </tr>
+                  <tr>
+                    <td class="p-2.5 border border-cream-300 font-semibold">4. Test & Raporlama</td>
+                    <td class="p-2.5 border border-cream-300">Uygulama testleri, görsel düzenlemeler ve TÜBİTAK 2204 raporunun hazırlanması</td>
+                    <td class="p-2.5 border border-cream-300">8. Hafta</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="font-display text-lg font-bold text-walnut-900 mb-1">5. Bulgular</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li>Lületaşı yatakları Eskişehir doğu ve kuzeydoğu hattında (Sepetçi, Margı, Sarısu vb.) yoğunlaşmaktadır.</li>
+              <li>Ustaların büyük bölümü Atlıhan El Sanatları Çarşısı ve Kurşunlu Külliyesi çevresinde kümelenmiştir.</li>
+              <li>Geleneksel çırak yetiştirme süreci azalmakta olup güncel aktarım büyük ölçüde belediye kursları (ESMEK), Halk Eğitim Merkezleri ve sınırlı sayıdaki usta işlikleri üzerinden sürdürülmektedir.</li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="font-display text-lg font-bold text-walnut-900 mb-1">6. Sonuç ve Öneriler</h3>
+            <p>
+              Geliştirilen dijital hafıza atlası, lületaşının sadece bir hediyelik eşya değil, aynı zamanda jeolojik ve kültürel bir miras olduğunu somut verilerle ortaya koymaktadır. Çıraklığın sürdürülebilirliği için mesleki eğitim kurumlarında uygulamalı atölye saatlerinin artırılması, usta röportajlarının dijital arşivlere aktarılması ve genç ziyaretçilere yönelik etkileşimli rotaların yaygınlaştırılması önerilmektedir.
+            </p>
+          </div>
+
+          <div>
+            <h3 class="font-display text-lg font-bold text-walnut-900 mb-1">7. Kaynakça</h3>
+            <ul class="list-disc pl-5 space-y-1 text-xs">
+              <li>MTA (Maden Tetkik ve Arama Genel Müdürlüğü) — Eskişehir Sepiyolit (Lületaşı) Yatakları Raporları.</li>
+              <li>T.C. Kültür ve Turizm Bakanlığı — Eskişehir Kültür Envanteri ve Odunpazarı Tarihi Kentsel Sit Alanı Bilgileri.</li>
+              <li>Leaflet.js, Chart.js ve OpenStreetMap / Esri Açık Kaynak Harita Dokümantasyonları.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- LIGHTBOX -->
+  <div id="lightbox" class="fixed inset-0 z-50 hidden bg-black/85 items-center justify-center p-4" onclick="closeLightbox()">
+    <div class="bg-cream-50 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+      <div class="relative bg-walnut-950 flex items-center justify-center p-3">
+        <button onclick="stepLightbox(-1)" class="absolute left-3 w-9 h-9 rounded-full bg-black/65 text-white font-bold">‹</button>
+        <img id="lb-img" src="" alt="" class="max-h-[430px] w-auto object-contain rounded-lg" />
+        <button onclick="stepLightbox(1)" class="absolute right-14 w-9 h-9 rounded-full bg-black/65 text-white font-bold">›</button>
+        <button onclick="closeLightbox()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/70 text-white font-bold">×</button>
+      </div>
+      <div class="p-5">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span id="lb-tag" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-tile-100 text-tile-700"></span>
+          <span id="lb-meta" class="text-xs text-walnut-700 font-medium"></span>
+        </div>
+        <h3 id="lb-title" class="font-display text-xl font-bold text-walnut-900"></h3>
+        <p id="lb-desc" class="text-sm text-walnut-700 mt-1"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MEM_KEY = 'odunpazari_memories_v61';
+    const ROUTE_KEY = 'odunpazari_rota_v61';
+    const EXTS = ['.jpg', '.png', '.jpeg', '.webp', ''];
+
+    const GALLERY_ITEMS = [
+      { id: 'lule1', base: 'lüle1', title: 'Oymalı Lületaşı Pipo', tag: 'Zanaat', meta: 'Atlıhan • El Oyması', desc: 'Kabartma motifli ve kehribar ağızlıklı geleneksel Eskişehir lületaşı piposu.' },
+      { id: 'lule2', base: 'lüle2', title: 'Ham Sepiyolit Yumruları', tag: 'Jeoloji', meta: 'Sepetçi / Margı Havzası', desc: 'Ocaktan çıkmış doğal çatlaklı ham lületaşı (sepiyolit).' },
+      { id: 'lule3', base: 'lüle3', title: 'Odunpazarı Sokak & Evleri', tag: 'Mimari', meta: 'UNESCO Geçici Miras', desc: 'Cumbalı Osmanlı sivil mimarisi örnekleriyle tarihi Odunpazarı sokak dokusu.' },
+      { id: 'lule4', base: 'lüle4', title: 'Lületaşı Müzesi Sergi Salonu', tag: 'Müze', meta: 'Kurşunlu Külliyesi • 1998', desc: 'Tuğla kemerli tarihi tonoz altında sergilenen nadide koleksiyon.' }
+    ];
+
+    const ESKISEHIR_BEDS = [
+      { id: 'sepetci', name: 'Sepetçi', lat: 39.812, lng: 30.768, depth: '40–110 m', grade: '1. Sınıf', share: 26, primary: true, note: 'İri ve saf yumrularıyla bilinen ana havza yatağı.' },
+      { id: 'margi', name: 'Margı', lat: 39.805, lng: 30.692, depth: '35–90 m', grade: '1. Sınıf', share: 22, primary: true, note: 'Yumuşak dokulu ham sepiyolit yatağı.' },
+      { id: 'sarisu', name: 'Sarısu', lat: 39.778, lng: 30.822, depth: '30–80 m', grade: '1–2. Sınıf', share: 14, primary: true, note: 'Tarihi kayıtlarda geniş damarlı havza.' },
+      { id: 'turkmentokat', name: 'Türkmentokat', lat: 39.732, lng: 30.736, depth: '25–70 m', grade: '2. Sınıf', share: 11, primary: false, note: 'Tespih ve takı işlemeciliğine uygun.' },
+      { id: 'nemli', name: 'Nemli', lat: 39.748, lng: 30.642, depth: '20–65 m', grade: '2. Sınıf', share: 9, primary: false, note: 'Kısmi aktif ocak.' },
+      { id: 'karahuyuk', name: 'Karahüyük', lat: 39.675, lng: 30.468, depth: '25–75 m', grade: '2–3. Sınıf', share: 7, primary: false, note: 'Tarihi çıkarım alanı.' },
+      { id: 'yassihuyuk', name: 'Yassıhöyük', lat: 39.698, lng: 30.798, depth: '20–60 m', grade: '2–3. Sınıf', share: 6, primary: false, note: 'Küçük boy yumrular.' },
+      { id: 'gokceoglu', name: 'Gökçeoğlu', lat: 39.845, lng: 30.625, depth: '30–70 m', grade: '2. Sınıf', share: 5, primary: false, note: 'Kuzeydoğu rezerv kuşağı.' }
+    ];
+
+    const ODUNPAZARI_STOPS = [
+      { id: 'kursunlu', name: 'Kurşunlu Külliyesi Lületaşı Müzesi', lat: 39.7646, lng: 30.5256, cat: 'Müze', mins: 60, note: 'Dünyanın ilk lületaşı müzesi.' },
+      { id: 'atlihan', name: 'Atlıhan El Sanatları Çarşısı', lat: 39.7638, lng: 30.5269, cat: 'Atölye', mins: 45, note: 'Canlı pipo ve tespih atölyeleri.' },
+      { id: 'evler', name: 'Odunpazarı Evleri', lat: 39.7629, lng: 30.5245, cat: 'Mimari', mins: 50, note: 'Fotoğraf ve sokak yürüyüşü.' },
+      { id: 'balmumu', name: 'Yılmaz Büyükerşen Balmumu Müzesi', lat: 39.7652, lng: 30.5218, cat: 'Müze', mins: 45, note: 'Tarihi ve güncel figür koleksiyonu.' },
+      { id: 'cam', name: 'Çağdaş Cam Sanatları Müzesi', lat: 39.7641, lng: 30.5236, cat: 'Müze', mins: 35, note: 'Cam sanatına dair sergiler.' },
+      { id: 'alaaddin', name: 'Alaaddin Camii & Parkı', lat: 39.7689, lng: 30.5244, cat: 'Tarih', mins: 25, note: 'Selçuklu döneminden tarihi durak.' },
+      { id: 'sazova', name: 'Sazova Parkı', lat: 39.7645, lng: 30.4748, cat: 'Park', mins: 90, note: 'Masal Şatosu ve geniş yürüyüş alanı.' }
+    ];
+
+    let map, memories = [], selectedStops = new Set(['kursunlu', 'atlihan', 'evler']);
+    let activeFilter = 'Tümü', currentLightboxIdx = 0;
+    const resolvedSrc = {};
+
+    document.addEventListener('DOMContentLoaded', () => {
+      try { memories = JSON.parse(localStorage.getItem(MEM_KEY) || '[]'); } catch {}
+      loadRouteState();
+      initTabs();
+      initLeafletMap();
+      renderQuickPills();
+      selectBed('sepetci', false);
+      renderFilters();
+      renderGallery();
+      renderMemories();
+      renderPlanner();
+      initCharts();
+    });
+
+    function initTabs() {
+      const defaultClass = 'nav-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-walnut-800 hover:bg-cream-200';
+      const reportDefaultClass = 'nav-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-amberx-600 hover:bg-cream-200 border border-amberx-500/30';
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.nav-btn').forEach(b => {
+            b.className = b.dataset.tab === 'tab-report' ? reportDefaultClass : defaultClass;
+          });
+          btn.className = 'nav-btn active px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap bg-tile-500 text-white';
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+          document.getElementById(btn.dataset.tab).classList.add('active');
+          if (btn.dataset.tab === 'tab-map' && map) setTimeout(() => map.invalidateSize(), 120);
+        });
+      });
+    }
+
+    function initLeafletMap() {
+      map = L.map('esk-leaflet-map', { zoomControl: true }).setView([39.77, 30.65], 11);
+
+      const statusEl = document.getElementById('map-tile-status');
+      let tileErrors = 0;
+
+      const topo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '&copy; Esri Topo', maxZoom: 19
+      });
+      const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '&copy; Esri Imagery', maxZoom: 19
+      });
+      const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap', maxZoom: 19
+      });
+
+      [topo, sat, osm].forEach(layer => {
+        layer.on('tileerror', () => {
+          tileErrors += 1;
+          if (tileErrors >= 6 && statusEl) {
+            statusEl.textContent = 'Karo sunucusu engelli — koordinat zemini aktif';
+          }
+        });
+        layer.on('tileload', () => {
+          if (statusEl) statusEl.textContent = 'Canlı harita karoları yüklendi';
+        });
+      });
+
+      topo.addTo(map);
+      L.control.layers({
+        'Topoğrafik Harita': topo,
+        'Uydu Görünümü': sat,
+        'Sokak (OSM)': osm
+      }).addTo(map);
+
+      L.polygon([
+        [39.855, 30.610], [39.825, 30.790], [39.765, 30.840], [39.718, 30.745], [39.738, 30.615]
+      ], { color: '#d97706', weight: 2, dashArray: '6 5', fillColor: '#d49b27', fillOpacity: 0.16 }).addTo(map)
+        .bindTooltip('Ana Sepiyolit / Lületaşı Kuşağı', { sticky: true });
+
+      ESKISEHIR_BEDS.forEach(b => {
+        L.circleMarker([b.lat, b.lng], {
+          radius: b.primary ? 9.5 : 8,
+          fillColor: b.primary ? '#d97706' : '#5c4030',
+          color: '#faf6ee', weight: 2.5, fillOpacity: 0.95
+        }).addTo(map)
+          .bindPopup(`<b>${b.name} Yatağı</b><br>${b.grade} • ${b.depth}<br>Tahmini Pay: %${b.share}`)
+          .on('click', () => selectBed(b.id, true));
+      });
+
+      ODUNPAZARI_STOPS.forEach(s => {
+        L.circleMarker([s.lat, s.lng], {
+          radius: 7.5,
+          fillColor: '#0f5c78',
+          color: '#ffffff', weight: 2, fillOpacity: 0.95
+        }).addTo(map)
+          .bindPopup(`<b>${s.name}</b><br>${s.cat} • ~${s.mins} dk`)
+          .on('click', () => selectStop(s.id, true));
+      });
+    }
+
+    function focusCenter() { map.flyTo([39.77, 30.65], 11, { duration: 0.6 }); }
+    function focusOdunpazari() { map.flyTo([39.7642, 30.5245], 15, { duration: 0.7 }); }
+
+    function renderQuickPills() {
+      document.getElementById('esk-quick-pills').innerHTML = ESKISEHIR_BEDS.map(b =>
+        `<button onclick="selectBed('${b.id}', true)" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-cream-300 hover:bg-cream-200">${b.name}</button>`
+      ).join('');
+    }
+
+    function selectBed(id, fly = true) {
+      const b = ESKISEHIR_BEDS.find(x => x.id === id) || ESKISEHIR_BEDS[0];
+      if (fly && map) map.flyTo([b.lat, b.lng], 12, { duration: 0.6 });
+      document.getElementById('esk-detail-panel').innerHTML = `
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amberx-400/25 text-walnut-900">${b.grade} • ${b.depth}</span>
+        <h3 class="font-display text-3xl font-bold text-walnut-900 mt-2">${b.name} Yatağı</h3>
+        <p class="text-sm text-walnut-800 mt-2">${b.note}</p>
+        <div class="mt-4 bg-white rounded-xl p-3.5 border border-cream-200">
+          <div class="flex justify-between text-xs font-semibold text-walnut-800 mb-1"><span>Tahmini Rezerv Payı</span><span>%${b.share}</span></div>
+          <div class="w-full h-2.5 bg-cream-200 rounded-full overflow-hidden"><div class="h-full bg-tile-500 rounded-full" style="width:${b.share * 3}%"></div></div>
+        </div>
+        <div class="text-xs text-walnut-700 mt-3 font-mono">${b.lat.toFixed(4)}°K, ${b.lng.toFixed(4)}°D</div>
+      `;
+    }
+
+    function selectStop(id, fly = true) {
+      const s = ODUNPAZARI_STOPS.find(x => x.id === id) || ODUNPAZARI_STOPS[0];
+      if (fly && map) map.flyTo([s.lat, s.lng], 16, { duration: 0.6 });
+      document.getElementById('esk-detail-panel').innerHTML = `
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-tile-100 text-tile-700">${s.cat} • ~${s.mins} dk</span>
+        <h3 class="font-display text-2xl font-bold text-walnut-900 mt-2">${s.name}</h3>
+        <p class="text-sm text-walnut-800 mt-2">${s.note}</p>
+        <div class="text-xs text-walnut-700 mt-3 font-mono">${s.lat.toFixed(4)}°K, ${s.lng.toFixed(4)}°D</div>
+      `;
+    }
+
+    function candidateUrls(base) { return EXTS.map(ext => encodeURI(`fotoğraflar/${base}${ext}`)); }
+    function handleImgError(img, id, base) {
+      const idx = Number(img.dataset.extIdx || 0) + 1; const urls = candidateUrls(base);
+      if (idx < urls.length) { img.dataset.extIdx = String(idx); img.src = urls[idx]; }
+      else { img.classList.add('hidden'); img.nextElementSibling.classList.remove('hidden'); }
+    }
+    function handleImgLoad(img, id) { resolvedSrc[id] = img.currentSrc || img.src; }
+
+    function renderFilters() {
+      const tags = ['Tümü', 'Zanaat', 'Jeoloji', 'Mimari', 'Müze'];
+      document.getElementById('gallery-filters').innerHTML = tags.map(t => `<button onclick="setFilter('${t}')" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border ${t === activeFilter ? 'bg-tile-500 text-white border-tile-600' : 'bg-white text-walnut-800 border-cream-300'}">${t}</button>`).join('');
+    }
+    function setFilter(t) { activeFilter = t; renderFilters(); renderGallery(); }
+
+    function renderGallery() {
+      const q = (document.getElementById('gallery-search')?.value || '').toLowerCase().trim();
+      const list = GALLERY_ITEMS.filter(g => (activeFilter === 'Tümü' || g.tag === activeFilter) && (!q || g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q)));
+      document.getElementById('gallery-grid').innerHTML = list.map(item => {
+        const urls = candidateUrls(item.base);
+        return `<div onclick="openLightbox('${item.id}')" class="group cursor-pointer bg-white rounded-2xl overflow-hidden border border-cream-200 shadow-sm hover:shadow-lg transition">
+          <div class="relative aspect-[16/10] bg-walnut-950 flex items-center justify-center overflow-hidden">
+            <img src="${resolvedSrc[item.id] || urls[0]}" data-ext-idx="0" alt="${item.title}" onload="handleImgLoad(this, '${item.id}')" onerror="handleImgError(this, '${item.id}', '${item.base}')" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+            <div class="hidden text-center p-4 text-cream-200 text-xs"><div class="font-bold text-amberx-400">fotoğraflar/${item.base}</div><div>Dosya bulunamadı</div></div>
+            <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-black/70 text-cream-50">${item.tag}</span>
+          </div>
+          <div class="p-3.5"><div class="text-[10px] font-semibold text-amberx-600">${item.meta}</div><h4 class="font-display font-bold text-walnut-900 text-sm mt-0.5">${item.title}</h4><p class="text-xs text-walnut-700 mt-1">${item.desc}</p></div>
+        </div>`;
+      }).join('');
+    }
+
+    function openLightbox(id) { currentLightboxIdx = Math.max(0, GALLERY_ITEMS.findIndex(g => g.id === id)); updateLightbox(); const lb = document.getElementById('lightbox'); lb.classList.remove('hidden'); lb.classList.add('flex'); }
+    function stepLightbox(dir) { currentLightboxIdx = (currentLightboxIdx + dir + GALLERY_ITEMS.length) % GALLERY_ITEMS.length; updateLightbox(); }
+    function updateLightbox() {
+      const item = GALLERY_ITEMS[currentLightboxIdx];
+      const lbImg = document.getElementById('lb-img');
+      const urls = candidateUrls(item.base);
+      lbImg.dataset.extIdx = '0';
+      lbImg.onerror = () => { const next = Number(lbImg.dataset.extIdx || 0) + 1; if (next < urls.length) { lbImg.dataset.extIdx = String(next); lbImg.src = urls[next]; } };
+      lbImg.src = resolvedSrc[item.id] || urls[0];
+      document.getElementById('lb-tag').textContent = item.tag; document.getElementById('lb-meta').textContent = item.meta;
+      document.getElementById('lb-title').textContent = item.title; document.getElementById('lb-desc').textContent = item.desc;
+    }
+    function closeLightbox() { const lb = document.getElementById('lightbox'); lb.classList.add('hidden'); lb.classList.remove('flex'); }
+
+    function renderMemories() {
+      document.getElementById('header-memory-count').textContent = memories.length;
+      document.getElementById('memory-list').innerHTML = memories.length ? memories.map(m => `<div class="bg-white rounded-xl p-4 border border-cream-200"><h4 class="font-bold">${m.title}</h4><div class="text-xs text-amberx-600">${m.loc}</div><p class="text-sm mt-1">${m.desc}</p></div>`).join('') : `<div class="bg-white rounded-xl p-5 text-sm text-walnut-700 border border-dashed border-cream-300">Henüz anı yok.</div>`;
+    }
+    document.getElementById('memory-form').addEventListener('submit', e => { e.preventDefault(); memories.unshift({ title: document.getElementById('mem-title').value.trim(), loc: document.getElementById('mem-loc').value.trim(), desc: document.getElementById('mem-desc').value.trim() }); localStorage.setItem(MEM_KEY, JSON.stringify(memories)); renderMemories(); e.target.reset(); });
+    function exportMemoriesCSV() { if (!memories.length) return; const csv = 'Baslik,Konum,Aciklama\n' + memories.map(m => [m.title, m.loc, m.desc].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n'); const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'eskisehir-anilari.csv'; a.click(); URL.revokeObjectURL(url); }
+
+    function fmtTime(totalMinutes) { const m = ((totalMinutes % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+    function loadRouteState() { try { const s = JSON.parse(localStorage.getItem(ROUTE_KEY) || 'null'); if (s?.ids) selectedStops = new Set(s.ids); if (s?.note) document.getElementById('route-note').value = s.note; if (s?.start) document.getElementById('route-start').value = s.start; if (s?.pace) document.getElementById('route-pace').value = s.pace; } catch {} }
+    function saveRouteState() { localStorage.setItem(ROUTE_KEY, JSON.stringify({ ids: [...selectedStops], note: document.getElementById('route-note').value, start: document.getElementById('route-start').value, pace: document.getElementById('route-pace').value })); }
+    function renderPlanner() {
+      const pace = document.getElementById('route-pace').value;
+      const mult = pace === 'relaxed' ? 1.25 : pace === 'intensive' ? 0.8 : 1;
+      const [sh, sm] = (document.getElementById('route-start').value || '10:00').split(':').map(Number);
+      let cursor = sh * 60 + sm, total = 0; const timeline = [];
+      document.getElementById('planner-stops').innerHTML = ODUNPAZARI_STOPS.map((s, idx) => {
+        const checked = selectedStops.has(s.id); const mins = Math.round(s.mins * mult);
+        if (checked) { timeline.push({ name: s.name, start: fmtTime(cursor), end: fmtTime(cursor + mins) }); cursor += mins; total += mins; }
+        return `<label class="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-white border ${checked ? 'border-tile-500' : 'border-cream-200'} cursor-pointer"><div class="flex items-start gap-2.5"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleStop('${s.id}')" class="mt-1 accent-tile-600"/><div><div class="text-sm font-bold text-walnut-900">${idx + 1}. ${s.name}</div><p class="text-xs text-walnut-700">${s.note}</p></div></div><span class="text-xs text-tile-700 font-bold">${mins} dk</span></label>`;
+      }).join('');
+      document.getElementById('route-count').textContent = timeline.length; document.getElementById('route-duration').textContent = `${total} dk`; document.getElementById('route-end').textContent = timeline.length ? timeline[timeline.length - 1].end : '--:--';
+      document.getElementById('route-timeline').innerHTML = timeline.length ? timeline.map(t => `<div class="flex justify-between text-xs border-b border-cream-200 last:border-0 pb-1.5 last:pb-0"><span class="font-semibold">${t.name}</span><span class="font-mono text-tile-700">${t.start}–${t.end}</span></div>`).join('') : `<div class="text-xs text-walnut-700">Durak seçin.</div>`;
+      saveRouteState();
+    }
+    function toggleStop(id) { selectedStops.has(id) ? selectedStops.delete(id) : selectedStops.add(id); renderPlanner(); }
+    function resetPlanner() { selectedStops = new Set(['kursunlu', 'atlihan', 'evler']); document.getElementById('route-start').value = '10:00'; document.getElementById('route-pace').value = 'balanced'; document.getElementById('route-note').value = ''; renderPlanner(); }
+    function downloadRouteSummary() { const lines = ODUNPAZARI_STOPS.filter(s => selectedStops.has(s.id)).map((s, i) => `${i + 1}. ${s.name} (${s.mins} dk)`); const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'odunpazari-rotasi.txt'; a.click(); URL.revokeObjectURL(url); }
+
+    function initCharts() {
+      new Chart(document.getElementById('trendChart'), { type: 'line', data: { labels: ['2019','2020','2021','2022','2023','2024','2025','2026'], datasets: [{ data: [100,52,78,124,156,184,212,245], borderColor: '#0f5c78', fill: true, backgroundColor: 'rgba(15,92,120,0.15)' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+      new Chart(document.getElementById('bedsChart'), { type: 'bar', data: { labels: ESKISEHIR_BEDS.map(b => b.name), datasets: [{ data: ESKISEHIR_BEDS.map(b => b.share), backgroundColor: '#0f5c78', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+    }
+  </script>
+</body>
+</html>
